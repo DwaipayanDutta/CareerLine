@@ -6,17 +6,19 @@ CareerLine is a local-first Windows desktop app for organising a job search. It 
 
 > **Status: version 0.1.0, early and incomplete.** Source code only. No `CareerLine.exe` has been built, and the app has not yet been launched in Electron.
 
+## CV matching
+
+Upload a PDF, DOCX or TXT CV, then install [Ollama](https://ollama.com) and a model to analyse it. Correct the extracted profile and confirm it, then evaluate each job. A match counts only if its quoted evidence appears in the CV or your confirmed profile. Scores belong to one CV version. The model can still misjudge relevance, so read the evidence.
+
+Not built: resume tailoring, cloud providers, match filters, automatic job discovery. Scanned CVs are not supported.
+
 ## Features
 
 | Available in the source | Planned |
 |---|---|
-| Separate user profiles | Local and cloud AI providers |
-| Manual job entry with pasted descriptions | Explainable 1 to 5 match scoring |
-| Duplicate detection | Resume and cover letter tools |
-| Ten application statuses | Application workspace and notes |
-| Search by role or company | Scheduled discovery on employer boards and public feeds |
-| Opening saved job links in your browser | Interview preparation |
-| Basic Neo-Brutalist screen | CSV/JSON export, backup and restore |
+| CV upload, versions and verified profile | Cloud AI providers |
+| Evidence-checked match scores, highest first | Resume and cover letter tools |
+| Profiles, manual job entry, duplicate detection | Discovery, interviews, export, backup |
 
 ## Job platforms
 
@@ -60,7 +62,7 @@ Links must start with `https://`.
 - Data is stored in SQLite at `data/careerline.db`, beside the packaged app or in the source folder during development.
 - **The database is not encrypted.** Profiles separate records but are not password protected.
 - Before replacing or rebuilding the app folder, close CareerLine and copy `data/` somewhere safe.
-- The current version sends no data to AI services.
+- CV and job text are sent only to Ollama on this computer.
 
 ## Project layout
 
@@ -77,7 +79,7 @@ Links must start with `https://`.
 
 ## Testing
 
-Two data layer tests passed on Linux with Node 22. Type checking, interface testing and Windows testing have not been done.
+Four data and CV tests passed on Linux with Node 22. Type checking, interface testing and Windows testing have not been done.
 
 ## Troubleshooting
 

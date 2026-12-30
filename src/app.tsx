@@ -3,20 +3,23 @@ import { createRoot } from 'react-dom/client';
 import { STATUSES, type Job } from './store-types';
 declare const window: any;
 const cl = (n: string, ...a: unknown[]) => window.cl(n, ...a);
+import { CvPanel } from './cv-panel';
 const blank = { title: '', company: '', url: '', description: '' };
 
 function App() {
   const [profiles, setProfiles] = useState<{ id: number; name: string }[]>([]);
   const [pid, setPid] = useState(0);
-  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobs, setJobs] = useState<(Job & { match: any })[]>([]);
   const [form, setForm] = useState(blank);
   const [name, setName] = useState('');
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState('');
+  const [model, setModel] = useState('');
+  const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>) => {
-    try { setMsg(''); await f(); } catch (e: any) { setMsg(e.message.replace(/^.*Error: /, '')); }
+    try { setMsg(''); setBusy(true); await f(); } catch (e: any) { setMsg(e.message.replace(/^.*Error: /, '')); } finally { setBusy(false); }
   };
-  const load = async (id = pid) => setJobs(id ? await cl('jobs', id) : []);
+  const load = async (id = pid) => setJobs(id ? await cl('ranked', id) : []);
   useEffect(() => { run(async () => { const p = await cl('profiles'); setProfiles(p); if (p[0]) setPid(p[0].id); }); }, []);
   useEffect(() => { run(() => load(pid)); }, [pid]);
   const count = (s: string) => jobs.filter(j => j.status === s).length;
@@ -34,6 +37,8 @@ function App() {
     </header>
     <h1>Your next move<br />starts here.</h1>
     <p role="alert">{msg}</p>
+    {busy && <p role="status">Working. A local model can take a few minutes.</p>}
+    <CvPanel key={pid} pid={pid} model={model} setModel={setModel} busy={busy} run={run} changed={() => load()} />
     <section className="stats">
       {[['Discovered','#FFD91A'],['Shortlisted','#8964FF'],['Ready to Apply','#49D83E'],['Interview','#FF4F91']].map(([s, c]) =>
         <div key={s} className="card" style={{ background: c }}><strong>{count(s)}</strong>{s}</div>)}
@@ -52,6 +57,12 @@ function App() {
         {!shown.length && <p className="card">{jobs.length ? 'No saved job matches that search.' : 'Add a profile, then paste your first job.'}</p>}
         {shown.map(j => <article key={j.id} className="card">
           <h3>{j.title}</h3><p>{j.company}</p>
+          {j.match ? <details>
+            <summary>CV match {j.match.stars}/5, {j.match.score}/100: {j.match.recommendation}</summary>
+            <p>{j.match.explanation}</p>
+            <ul>{j.match.items.map((r: any, i: number) => <li key={i}>{r.met ? 'Matched' : 'Missing'} {r.mandatory ? 'required' : 'preferred'}: {r.name}{r.evidence && ` (CV: “${r.evidence}”)`}</li>)}</ul>
+          </details> : <p><b>Not yet evaluated</b></p>}
+          <button disabled={busy} onClick={() => run(async () => { await cl('evaluate', pid, j.id, model); await load(); })}>Evaluate against CV</button>
           <select aria-label={`Status of ${j.title}`} value={j.status} onChange={e => run(async () => { await cl('setStatus', pid, j.id, e.target.value); await load(); })}>
             {STATUSES.map(s => <option key={s}>{s}</option>)}
           </select>
