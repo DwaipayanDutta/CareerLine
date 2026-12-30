@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 declare const window: any;
 
-export function CvPanel({ pid, model, setModel, busy, run, changed }: any) {
+export function CvPanel({ pid, model, busy, run, changed }: any) {
   const [cvs, setCvs] = useState<any[]>([]);
   const [draft, setDraft] = useState('');
   const cv = cvs.find(c => c.active);
@@ -20,8 +20,7 @@ export function CvPanel({ pid, model, setModel, busy, run, changed }: any) {
       <p><select aria-label="Active CV" value={cv.id} onChange={e => act('activate', pid, +e.target.value)}>
         {cvs.map((c, i) => <option key={c.id} value={c.id}>Version {cvs.length - i}: {c.filename}</option>)}
       </select> <b>{cv.verified ? 'Profile verified' : 'Profile not verified'}</b></p>
-      <label>Ollama model name<input value={model} onChange={e => setModel(e.target.value)} placeholder="A model you have installed" /></label>
-      <button disabled={busy || !model} onClick={() => act('analyse', pid, model)}>Analyse CV</button>
+      <button disabled={busy || !model} onClick={() => act('analyse', pid, model)}>Analyse CV</button>{!model && ' Complete AI settings first.'}
       <details><summary>Extracted text</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{cv.text}</pre></details>
       {cv.data && <label>Check and correct your profile
         <textarea rows={12} value={draft} onChange={e => setDraft(e.target.value)} />

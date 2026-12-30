@@ -44,16 +44,6 @@ export async function extractText(file: string) {
 }
 
 export type Ask = (prompt: string) => Promise<any>;
-export const ollama = (model: string): Ask => async prompt => {
-  const res = await fetch('http://127.0.0.1:11434/api/chat', {
-    method: 'POST', signal: AbortSignal.timeout(300000),
-    body: JSON.stringify({ model, stream: false, format: 'json', options: { temperature: 0, num_ctx: 16384 },
-      messages: [{ role: 'user', content: prompt }] }),
-  }).catch(() => { throw new Error('Ollama did not respond. Check that it is running'); });
-  if (!res.ok) throw new Error(`Ollama could not use model "${model}"`);
-  try { return JSON.parse((await res.json() as any).message.content); }
-  catch { throw new Error('The model returned an unreadable answer. Try again'); }
-};
 const limit = (s: string) => { if (s.length > 30000) throw new Error('The text is too long to analyse in one pass'); return s; };
 
 export const parseProfile = (text: string, ask: Ask) => ask(limit(

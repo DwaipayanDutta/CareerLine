@@ -8,16 +8,16 @@ CareerLine is a local-first Windows desktop app for organising a job search. It 
 
 ## CV matching
 
-Upload a PDF, DOCX or TXT CV, then install [Ollama](https://ollama.com) and a model to analyse it. Correct the extracted profile and confirm it, then evaluate each job. A match counts only if its quoted evidence appears in the CV or your confirmed profile. Scores belong to one CV version. The model can still misjudge relevance, so read the evidence.
+Upload a PDF, DOCX or TXT CV, then choose Ollama, OpenAI, Azure OpenAI or Anthropic in AI settings. Correct the extracted profile and confirm it, then evaluate each job. A match counts only if its quoted evidence appears in the CV or your confirmed profile. Scores belong to one CV version. The model can still misjudge relevance, so read the evidence.
 
-Not built: resume tailoring, cloud providers, match filters, automatic job discovery. Scanned CVs are not supported.
+Not built: resume tailoring, match filters, automatic job discovery. Scanned CVs are not supported.
 
 ## Features
 
 | Available in the source | Planned |
 |---|---|
-| CV upload, versions and verified profile | Cloud AI providers |
-| Evidence-checked match scores, highest first | Resume and cover letter tools |
+| CV upload, versions and verified profile | Per-task model choice |
+| Ollama, OpenAI, Azure OpenAI and Anthropic scoring | Resume and cover letter tools |
 | Profiles, manual job entry, duplicate detection | Discovery, interviews, export, backup |
 
 ## Job platforms
@@ -62,7 +62,7 @@ Links must start with `https://`.
 - Data is stored in SQLite at `data/careerline.db`, beside the packaged app or in the source folder during development.
 - **The database is not encrypted.** Profiles separate records but are not password protected.
 - Before replacing or rebuilding the app folder, close CareerLine and copy `data/` somewhere safe.
-- CV and job text are sent only to Ollama on this computer.
+- With Ollama, CV and job text stay on this computer. Cloud providers receive them only after you tick the consent box, and may charge you. API keys are encrypted for your Windows account.
 
 ## Project layout
 

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { STATUSES, type Job } from './store-types';
 declare const window: any;
 const cl = (n: string, ...a: unknown[]) => window.cl(n, ...a);
+import { AiSettings } from './ai-settings';
 import { CvPanel } from './cv-panel';
 const blank = { title: '', company: '', url: '', description: '' };
 
@@ -38,7 +39,8 @@ function App() {
     <h1>Your next move<br />starts here.</h1>
     <p role="alert">{msg}</p>
     {busy && <p role="status">Working. A local model can take a few minutes.</p>}
-    <CvPanel key={pid} pid={pid} model={model} setModel={setModel} busy={busy} run={run} changed={() => load()} />
+    <AiSettings setModel={setModel} busy={busy} run={run} />
+    <CvPanel key={pid} pid={pid} model={model} busy={busy} run={run} changed={() => load()} />
     <section className="stats">
       {[['Discovered','#FFD91A'],['Shortlisted','#8964FF'],['Ready to Apply','#49D83E'],['Interview','#FF4F91']].map(([s, c]) =>
         <div key={s} className="card" style={{ background: c }}><strong>{count(s)}</strong>{s}</div>)}
