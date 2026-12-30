@@ -130,24 +130,51 @@ const $=id=>document.getElementById(id),main=document.querySelector('main'),path
 $('mode').onclick=e=>{const d=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=d?'dark':'light';e.target.textContent=d?'Light':'Dark'};
 $('mail').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText('mydayline@outlook.com');b.textContent='Email copied'}catch{location.href='mailto:mydayline@outlook.com'}};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-// The paper plane in the hero picture sits at a fixed fraction of the image, so its position follows the layout.
+const SVGNS='http://www.w3.org/2000/svg';
+// Little confetti triangles, placed as fractions of the page.
+const CONF=[[.07,.06,'#ffd21f',20,9],[.93,.16,'#f08ab0',-10,8],[.05,.3,'#7fb8ff',30,7],[.95,.38,'#ffd21f',0,8],[.08,.52,'#f08ab0',-25,9],[.9,.6,'#7fb8ff',15,7],[.06,.74,'#ffd21f',40,8],[.93,.86,'#f08ab0',-5,9]];
+// Invisible path the plane flies on: it starts at the plane in the hero picture, then follows the loops.
+const motion=document.createElementNS(SVGNS,'path');motion.id='motion';motion.style.stroke='none';path.parentNode.insertBefore(motion,path);
+let samp=[],heroY=0;
+// The plane's spot in the hero picture, as a fraction of the image.
 function heroPoint(){const i=heroImg.getBoundingClientRect(),m=main.getBoundingClientRect();return{x:i.left+i.width*.69-m.left,y:i.top+i.height*.5-m.top}}
-function startY(){return Math.min(heroPoint().y,-40)}
-// Plane height along the thread: on the hero at the top, then carried down the page with the reader.
-function goalY(){const h=main.offsetHeight,hy=startY(),follow=innerHeight*.55-main.getBoundingClientRect().top,k=Math.min(1,scrollY/(innerHeight*.5)),e=1-(1-k)**3;return Math.min(h,Math.max(hy,hy+(follow-hy)*e))}
-function draw(){const w=main.clientWidth,x=w-(w>800?70:34),r=w>800?30:16,h=main.offsetHeight,hp=heroPoint(),hy=Math.min(hp.y,-40);
-let d=`M${hp.x} ${hy} C${hp.x} ${hy*.45} ${x} ${hy*.55} ${x} 0`;
-for(let y=8;y<=h;y+=8)d+=`L${x+r*Math.sin(y/130)} ${y}`;
-path.setAttribute('d',d)}
-function place(y){const L=path.getTotalLength();let a=0,b=L;for(let i=0;i<24;i++){const m=(a+b)/2;path.getPointAtLength(m).y<y?a=m:b=m}
-const p=path.getPointAtLength(a),q=path.getPointAtLength(Math.min(L,a+6)),a2=Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI||90,s=main.clientWidth>800?1:.65,fade=Math.min(1,Math.max(0,scrollY/140));
-mini.setAttribute('transform',`translate(${p.x} ${p.y}) rotate(${a2}) scale(${s})`);
-shade.setAttribute('transform',`translate(${p.x-24*s} ${p.y+30*s}) rotate(${a2}) scale(${s*.85})`);
-mini.style.opacity=fade;shade.style.opacity=fade}
+function draw(){
+  const w=main.clientWidth,h=main.offsetHeight,hp=heroPoint(),hy=Math.min(hp.y,-40),mob=w<=800;
+  const R=mob?16:30,c=mob?8:12;            // loop radius > forward step per radian, so real loops form
+  const mid=mob?w-44-R:w*.78,amp=mob?0:w*.12;
+  const xc=t=>Math.min(w-R-14,Math.max(R+14,mid+amp*Math.sin(t/9)));
+  const x0=xc(0)+R;
+  let loops=`M${x0} 0`;
+  const T=h/c;
+  for(let t=.12;t<=T;t+=.12)loops+=`L${(xc(t)+R*Math.cos(t)).toFixed(1)} ${(c*t+R*Math.sin(t)).toFixed(1)}`;
+  path.setAttribute('d',loops);
+  motion.setAttribute('d',`M${hp.x} ${hy} C${hp.x} ${hy*.45} ${x0} ${hy*.55} ${x0} 0`+loops.slice(loops.indexOf('L')-0).replace(/^L/,'L'));
+  // Sample the motion path so the plane can be placed by page height.
+  const L=motion.getTotalLength();samp=[];heroY=hy;
+  for(let l=0;l<=L;l+=2){const p=motion.getPointAtLength(l);samp.push({l,y:p.y})}
+  samp.push({l:L,y:motion.getPointAtLength(L).y});
+  let cf=document.getElementById('confetti');
+  if(!cf){cf=document.createElementNS(SVGNS,'g');cf.id='confetti';path.parentNode.insertBefore(cf,path.nextSibling)}
+  cf.innerHTML=mob?'':CONF.map(([fx,fy,col,r,sz])=>{const X=w*fx,Y=h*fy;return `<polygon points="${X},${Y-sz} ${X+sz*.9},${Y+sz*.6} ${X-sz*.9},${Y+sz*.6}" fill="${col}" stroke="#14272d" stroke-width="1.2" transform="rotate(${r} ${X} ${Y})"/>`}).join('');
+}
+// Where the plane should be, in page height: it starts on the hero, drops with the scroll,
+// then stays near the middle of the screen while the thread runs past it.
+function goal(){
+  const target=Math.min(innerHeight*.5-main.getBoundingClientRect().top,heroY+scrollY);
+  for(const s of samp)if(s.y>=target)return s.l;
+  return samp.length?samp[samp.length-1].l:0;
+}
+function place(a){
+  const L=motion.getTotalLength(),p=motion.getPointAtLength(a),p1=motion.getPointAtLength(Math.max(0,a-3)),p2=motion.getPointAtLength(Math.min(L,a+3));
+  const a2=Math.atan2(p2.y-p1.y,p2.x-p1.x)*180/Math.PI||90,s=main.clientWidth>800?1:.65,fade=Math.min(1,Math.max(0,scrollY/140));
+  mini.setAttribute('transform',`translate(${p.x} ${p.y}) rotate(${a2}) scale(${s})`);
+  shade.setAttribute('transform',`translate(${p.x-24*s} ${p.y+30*s}) rotate(${a2}) scale(${s*.85})`);
+  mini.style.opacity=fade;shade.style.opacity=fade;
+}
 // Eased follow: the plane glides toward its goal instead of jumping with the scroll.
 let cur=null,last=performance.now();
-function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;const g=goalY();
-cur=cur==null||reduce?g:cur+(g-cur)*(1-Math.exp(-dt/.12));place(cur);requestAnimationFrame(tick)}
+function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;const g=goal();
+  cur=cur==null||reduce?g:cur+(g-cur)*(1-Math.exp(-dt/.12));place(cur);requestAnimationFrame(tick)}
 const ro=new ResizeObserver(draw);ro.observe(main);ro.observe(document.querySelector('header'));
 heroImg.addEventListener('load',draw);
 addEventListener('load',draw);
