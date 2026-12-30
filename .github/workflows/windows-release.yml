@@ -1,0 +1,19 @@
+name: windows-release
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npm test
+      - run: npm run package
+      - shell: pwsh
+        run: |
+          Compress-Archive release/CareerLine-win32-x64/* CareerLine-Windows-Portable.zip
+          (Get-FileHash CareerLine-Windows-Portable.zip).Hash > checksums.sha256
+      - uses: actions/upload-artifact@v4
+        with: { name: CareerLine-Windows-Portable, path: "CareerLine-Windows-Portable.zip\nchecksums.sha256" }
