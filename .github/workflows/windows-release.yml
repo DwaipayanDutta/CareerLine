@@ -1,17 +1,28 @@
 name: windows-release
+
 on:
   push:
     branches: [main]
     paths-ignore:
       - index.html
-  release:
-    types: [published]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Scan with VirusTotal and publish the release only if the scan succeeds
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
 permissions:
   contents: read
+
 concurrency:
   group: careerline-portable-scan
   cancel-in-progress: false
+
 jobs:
   build:
     runs-on: windows-latest
@@ -19,22 +30,37 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate release dispatch branch
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == 'yes'
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main') {
+            throw "Select the main branch when dispatching a release."
+          }
+
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with:
+          node-version: 22
+
       - run: npm install
       - run: npm test
       - run: npm run package
+
       - id: meta
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           "version=$version" >> $env:GITHUB_OUTPUT
-      - shell: pwsh
+
+      - name: Create portable ZIP and checksum
+        shell: pwsh
         run: |
           $zip = 'CareerLine-Windows-Portable.zip'
           Compress-Archive -Path 'release/CareerLine-win32-x64/*' -DestinationPath $zip -CompressionLevel Optimal
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $zip" | Set-Content checksums.sha256
+
       - uses: actions/upload-artifact@v4
         with:
           name: CareerLine-Windows-Portable
@@ -45,7 +71,7 @@ jobs:
 
   virustotal:
     needs: build
-    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == 'yes'
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
@@ -55,12 +81,16 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with:
+          node-version: 22
+
       - uses: actions/download-artifact@v4
         with:
           name: CareerLine-Windows-Portable
           path: scan-artifact
+
       - name: Scan portable ZIP with VirusTotal
         id: scan
         env:
@@ -74,6 +104,7 @@ jobs:
             index.html `
             $env:PORTABLE_VERSION `
             $env:PORTABLE_COMMIT
+
       - name: Publish the report to the Pages source branch
         env:
           PORTABLE_VERSION: ${{ needs.build.outputs.version }}
@@ -91,7 +122,46 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Fail the scan job if VirusTotal reports detections
+
+      - name: Fail if VirusTotal reports detections
         if: steps.scan.outputs.malicious != '0' || steps.scan.outputs.suspicious != '0'
         shell: pwsh
         run: throw "VirusTotal reported malicious or suspicious detections; review the published report before distributing."
+
+  publish-release:
+    needs: [build, virustotal]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == 'yes'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CareerLine-Windows-Portable
+          path: release-artifact
+
+      - name: Publish release asset after a clean scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PORTABLE_VERSION: ${{ needs.build.outputs.version }}
+          PORTABLE_COMMIT: ${{ github.sha }}
+        shell: pwsh
+        run: |
+          $tag = "v$env:PORTABLE_VERSION"
+          $assets = @(
+            "release-artifact/CareerLine-Windows-Portable.zip",
+            "release-artifact/checksums.sha256"
+          )
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            gh release create $tag @assets `
+              --title "CareerLine $env:PORTABLE_VERSION" `
+              --generate-notes `
+              --target $env:PORTABLE_COMMIT
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
