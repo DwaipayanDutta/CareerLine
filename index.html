@@ -140,22 +140,31 @@ let samp=[],heroY=0;
 function heroPoint(){const i=heroImg.getBoundingClientRect(),m=main.getBoundingClientRect();return{x:i.left+i.width*.69-m.left,y:i.top+i.height*.5-m.top}}
 function draw(){
   const w=main.clientWidth,h=main.offsetHeight,hp=heroPoint(),hy=Math.min(hp.y,-40),mob=w<=800;
-  const R=mob?16:30,c=mob?8:12;            // loop radius > forward step per radian, so real loops form
-  const mid=mob?w-44-R:w*.78,amp=mob?0:w*.12;
-  const xc=t=>Math.min(w-R-14,Math.max(R+14,mid+amp*Math.sin(t/9)));
-  const x0=xc(0)+R;
-  let loops=`M${x0} 0`;
-  const T=h/c;
-  for(let t=.12;t<=T;t+=.12)loops+=`L${(xc(t)+R*Math.cos(t)).toFixed(1)} ${(c*t+R*Math.sin(t)).toFixed(1)}`;
+  let loops,x0,dots='';
+  path.style.strokeDasharray=mob?'none':'';
+  if(mob){
+    // Phones: one calm wave down the right edge, with yellow dots as breakers (career steps).
+    const X=w-30,A=7,wob=y=>X+A*Math.sin(y/120);
+    x0=X;loops=`M${X} 0`;
+    for(let y=6;y<=h;y+=6)loops+=`L${wob(y).toFixed(1)} ${y}`;
+    for(let y=200;y<h;y+=260)dots+=`<circle cx="${wob(y).toFixed(1)}" cy="${y}" r="8" fill="#ffd21f" stroke="#14272d" stroke-width="2"/>`;
+  }else{
+    const R=30,c=12;            // loop radius > forward step per radian, so real loops form
+    const mid=w*.78,amp=w*.12;
+    const xc=t=>Math.min(w-R-14,Math.max(R+14,mid+amp*Math.sin(t/9)));
+    x0=xc(0)+R;loops=`M${x0} 0`;
+    const T=h/c;
+    for(let t=.12;t<=T;t+=.12)loops+=`L${(xc(t)+R*Math.cos(t)).toFixed(1)} ${(c*t+R*Math.sin(t)).toFixed(1)}`;
+  }
   path.setAttribute('d',loops);
-  motion.setAttribute('d',`M${hp.x} ${hy} C${hp.x} ${hy*.45} ${x0} ${hy*.55} ${x0} 0`+loops.slice(loops.indexOf('L')-0).replace(/^L/,'L'));
+  motion.setAttribute('d',`M${hp.x} ${hy} C${hp.x} ${hy*.45} ${x0} ${hy*.55} ${x0} 0`+loops.slice(loops.indexOf('L')));
   // Sample the motion path so the plane can be placed by page height.
   const L=motion.getTotalLength();samp=[];heroY=hy;
   for(let l=0;l<=L;l+=2){const p=motion.getPointAtLength(l);samp.push({l,y:p.y})}
   samp.push({l:L,y:motion.getPointAtLength(L).y});
   let cf=document.getElementById('confetti');
   if(!cf){cf=document.createElementNS(SVGNS,'g');cf.id='confetti';path.parentNode.insertBefore(cf,path.nextSibling)}
-  cf.innerHTML=mob?'':CONF.map(([fx,fy,col,r,sz])=>{const X=w*fx,Y=h*fy;return `<polygon points="${X},${Y-sz} ${X+sz*.9},${Y+sz*.6} ${X-sz*.9},${Y+sz*.6}" fill="${col}" stroke="#14272d" stroke-width="1.2" transform="rotate(${r} ${X} ${Y})"/>`}).join('');
+  cf.innerHTML=mob?dots:CONF.map(([fx,fy,col,r,sz])=>{const X=w*fx,Y=h*fy;return `<polygon points="${X},${Y-sz} ${X+sz*.9},${Y+sz*.6} ${X-sz*.9},${Y+sz*.6}" fill="${col}" stroke="#14272d" stroke-width="1.2" transform="rotate(${r} ${X} ${Y})"/>`}).join('');
 }
 // Where the plane should be, in page height: it starts on the hero, drops with the scroll,
 // then stays near the middle of the screen while the thread runs past it.
