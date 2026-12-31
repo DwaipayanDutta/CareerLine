@@ -6,6 +6,8 @@ Date: 31 December 2026. Machine: Windows 11. Build: packaged `CareerLine.exe` (E
 
 **Update after this run:** search links and alert import for Naukri, IIMJobs, Indeed and LinkedIn were added. The results below predate that change.
 
+**Findings 1 and 2 are now fixed.** Retested with the same model, CV and job, three runs each: scoring gave 50/100 every time with Python, Kafka and Spark matched, and the drafted resume left out the sentence claiming the Globex job. The new checks run in code, but a resume can still join two true facts wrongly. The tables below record the original run.
+
 ## Most serious findings
 
 1. **A drafted resume gave the candidate the job they were applying for.** It listed "Job titles: Senior Data Engineer, Globex", which is the target job, not part of the CV. Nothing flagged it, because only numbers are checked.
