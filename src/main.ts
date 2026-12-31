@@ -8,6 +8,8 @@ import { followUps, stats, signals, checkPosting } from './insights';
 import { draft, toCsv } from './docs';
 import { extractText, evaluate, parseProfile } from './cv';
 
+let mainWindow: BrowserWindow | null = null;
+
 app.whenReady().then(() => {
   // Portable: data lives beside CareerLine.exe.
   const dir = path.join(app.isPackaged ? path.dirname(process.execPath) : app.getAppPath(), 'data');
@@ -158,6 +160,8 @@ app.whenReady().then(() => {
   });
   const win = new BrowserWindow({ width: 1366, height: 800, minWidth: 1024, minHeight: 700,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true } });
+  mainWindow = win;
+  win.on('closed', () => { mainWindow = null; });
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
