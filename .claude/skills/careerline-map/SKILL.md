@@ -2,7 +2,7 @@
 name: careerline-map
 description: "Map the CareerLine workspace: list project files, identify code modules and symbols, and trace their relationships. Use when asked to map, inventory, explore, or list everything in CareerLine."
 user-invocable: true
-argument-hint: "[overview | files | symbols | flows]"
+argument-hint: "[overview | files | symbols | flows | changes]"
 ---
 
 # CareerLine workspace map
@@ -32,13 +32,22 @@ Use this as a starting point, then verify it against the current files before re
 ## Change-aware mapping
 
 - At the start of each map, inspect `git status --short` and the relevant tracked diffs. Include modified, added, removed, and renamed files in a **Workspace changes** section, separating tracked edits from untracked files or directories.
+- For `changes`, inspect staged and unstaged diffs separately and include untracked paths; use recent commit history only for already-committed work, keeping it distinct from the pending changes.
 - Describe only changes supported by the diff or tests. A documentation update is evidence of what the documentation claims, not by itself proof that implementation code changed or that a test passed.
 - Never overwrite or clean up user edits. Treat unrelated worktree changes as read-only context.
 - Refresh the architecture reference when verified code changes make it stale; do not assume the reference is exhaustive.
 
-### Changes observed while updating this skill
+### Recent project changes
 
-The current tracked diff updates `IMPLEMENTATION_STATUS.md` and `docs/TEST_REPORT.md` to say the reported scoring and resume-drafting findings were fixed and retested. The report records three runs with the same model, CV, and job: scoring returned 50/100 with Python, Kafka, and Spark matched; the drafted resume omitted the unsupported claim that the candidate held the target Globex role. It also notes a remaining risk that generated text could combine two individually true facts incorrectly. The temporary diagnostic runner `real.tmp.ts` is deleted. Recheck these files and the current Git diff on later invocations; this snapshot can become stale.
+Use this as context, not as a substitute for checking the current diff:
+
+- `src/cv.ts` and `test/guards.test.ts` include changes for more reliable job requirement extraction, evidence-based CV matching, and regression checks.
+- `src/docs.ts` filters unsupported claims from generated resumes and avoids treating the target role or employer as the candidate's experience.
+- `docs/TEST_REPORT.md` records three retests with the same model, CV, and job: scoring returned 50/100 with Python, Kafka, and Spark matched, and the draft omitted the unsupported claim that the candidate held the target Globex role. It also notes a remaining risk that generated text could combine two individually true facts incorrectly.
+- A recent project update revised `README.md`, `IMPLEMENTATION_STATUS.md`, `docs/TEST_REPORT.md`, and `index.html`; the temporary diagnostic runner `real.tmp.ts` was removed.
+- The currently observed uncommitted manifest update changes `package.json` and `package-lock.json` from version `0.1.0` to `0.2.0`. Its packaging command excludes `data`, `release`, `test`, `.claude`, and `.github`.
+
+These notes reflect the workspace when this skill was updated and may become stale. Recheck source, tests, documentation, and Git state before reporting any of them as current.
 
 ## Choose the requested view
 
@@ -48,6 +57,7 @@ Read `$ARGUMENTS`:
 - `files`: enumerate every in-scope file path, grouped by project and directory. Do not silently truncate; if the host output limit is reached, say so and continue in numbered batches.
 - `symbols`: map source files to their important exported or externally used functions, classes, types, components, and entry points. Include source line numbers when available.
 - `flows`: trace requested behavior across UI, preload/bridge, application logic, storage, and tests. If the user does not name a behavior, show the major flows supported by evidence.
+- `changes`: report all current staged, unstaged, and untracked changes, then summarize relevant recent commits and their affected files. Do not claim a complete historical changelog unless the user specifies the range or base revision.
 - Any other argument: treat it as the user's specific mapping question and answer with the relevant files, symbols, and relationships.
 
 ## Build the map
