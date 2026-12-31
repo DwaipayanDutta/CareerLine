@@ -1,0 +1,81 @@
+name: publish-virustotal-release-report
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag, for example v0.2.0
+        required: true
+        type: string
+      asset_name:
+        description: Exact portable asset filename uploaded to that release
+        required: true
+        type: string
+      virustotal_report_url:
+        description: VirusTotal file report URL for the uploaded asset
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: careerline-release-report-link
+  cancel-in-progress: false
+jobs:
+  request-report-link:
+    if: github.event_name == 'release'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Request the VirusTotal report link
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RELEASE_ID: ${{ github.event.release.id }}
+        shell: pwsh
+        run: node .github/scripts/publish-release-report.mjs prompt
+
+  publish-report-link:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Verify the report matches the uploaded release asset
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_ASSET_NAME: ${{ inputs.asset_name }}
+          VIRUSTOTAL_REPORT_URL: ${{ inputs.virustotal_report_url }}
+        shell: pwsh
+        run: node .github/scripts/publish-release-report.mjs publish index.html
+      - name: Publish the report to the release and Pages source branch
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          git commit -m "Publish VirusTotal report for CareerLine $env:RELEASE_TAG"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git fetch origin main
+          git rebase origin/main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

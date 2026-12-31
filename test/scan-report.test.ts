@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderScanResult, replaceScanResult } from '../.github/scripts/scan-portable.mjs';
+import {
+  extractVirusTotalSha256,
+  renderLinkedScanResult,
+  renderScanResult,
+  replaceReleaseReport,
+  replaceScanResult,
+} from '../.github/scripts/scan-portable.mjs';
 
 test('VirusTotal report replaces only the marked page section', () => {
   const before = '<header>Keep this</header>\n<!-- VT_SCAN_RESULT_START -->\nOld report\n<!-- VT_SCAN_RESULT_END -->\n<footer>Keep this too</footer>';
@@ -26,4 +32,30 @@ test('VirusTotal report identifies the exact ZIP and avoids claiming it is safe'
   assert.match(report, /0 engines malicious and 1 suspicious/);
   assert.match(report, /SHA-256 of scanned ZIP/);
   assert.match(report, /cannot guarantee that a file is safe/);
+});
+
+test('manual VirusTotal links are restricted to file reports and verified against the asset hash', () => {
+  const sha256 = 'c'.repeat(64);
+  const url = `https://www.virustotal.com/gui/file/${sha256}/detection?nocache=1`;
+  assert.equal(extractVirusTotalSha256(url), sha256);
+  assert.throws(() => extractVirusTotalSha256(`https://evil.example/gui/file/${sha256}/detection`), /HTTPS VirusTotal/);
+  assert.throws(() => renderLinkedScanResult({
+    reportUrl: url, releaseTag: 'v0.2.0', assetName: 'portable.zip', sha256: 'd'.repeat(64), size: 12,
+  }), /does not match/);
+
+  const content = renderLinkedScanResult({
+    reportUrl: url, releaseTag: 'v0.2.0', assetName: '<portable>.zip', sha256, size: 12,
+  });
+  assert.match(content, /&lt;portable&gt;\.zip/);
+  assert.match(content, new RegExp(sha256));
+});
+
+test('release notes replace only their marked VirusTotal report block', () => {
+  const initial = replaceReleaseReport('Original notes', '<p>Report pending</p>');
+  const revised = replaceReleaseReport(initial, '<p>Report published</p>');
+
+  assert.match(revised, /^Original notes/);
+  assert.match(revised, /<p>Report published<\/p>/);
+  assert.doesNotMatch(revised, /Report pending/);
+  assert.throws(() => replaceReleaseReport('<!-- CAREERLINE_VT_REPORT_START -->broken', 'x'), /marker pair/);
 });

@@ -3,4 +3,5 @@ dist/
 release/
 data/
 .claude/
+/releasenotes.txt
 

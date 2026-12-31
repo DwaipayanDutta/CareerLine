@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 const API_BASE = 'https://www.virustotal.com/api/v3';
 const START = '<!-- VT_SCAN_RESULT_START -->';
 const END = '<!-- VT_SCAN_RESULT_END -->';
+const RELEASE_START = '<!-- CAREERLINE_VT_REPORT_START -->';
+const RELEASE_END = '<!-- CAREERLINE_VT_REPORT_END -->';
 const MAX_FILE_SIZE = 650_000_000;
 const LARGE_FILE_SIZE = 32_000_000;
 
@@ -20,6 +22,42 @@ export function replaceScanResult(page, content) {
   if (start < 0 || start !== page.lastIndexOf(START) || end < 0 || end !== page.lastIndexOf(END) || end < start)
     throw new Error('index.html must contain exactly one valid VirusTotal report marker pair');
   return `${page.slice(0, start + START.length)}\n${content}\n${page.slice(end)}`;
+}
+
+export function extractVirusTotalSha256(reportUrl) {
+  let url;
+  try {
+    url = new URL(reportUrl);
+  } catch {
+    throw new Error('Enter a valid VirusTotal file report URL');
+  }
+  if (url.protocol !== 'https:' || url.port || url.username || url.password ||
+    !['virustotal.com', 'www.virustotal.com'].includes(url.hostname))
+    throw new Error('The report URL must be an HTTPS VirusTotal link');
+  const match = url.pathname.match(/^\/gui\/file\/([a-f0-9]{64})(?:\/detection)?\/?$/i);
+  if (!match) throw new Error('The report URL must identify a VirusTotal file SHA-256');
+  return match[1].toLowerCase();
+}
+
+export function renderLinkedScanResult({ reportUrl, releaseTag, assetName, sha256, size }) {
+  if (extractVirusTotalSha256(reportUrl) !== sha256.toLowerCase())
+    throw new Error('The VirusTotal report SHA-256 does not match the release asset');
+  if (!Number.isSafeInteger(size) || size <= 0) throw new Error('Invalid release asset size');
+  return [
+    `<p>VirusTotal report for CareerLine release <code>${html(releaseTag)}</code>, asset <code>${html(assetName)}</code> (${size.toLocaleString('en-US')} bytes).</p>`,
+    `<p><a class="btn" href="${html(reportUrl)}">Open the VirusTotal report</a></p>`,
+    `<p><strong>SHA-256 of the verified release asset:</strong> <code>${sha256}</code></p>`,
+    '<p>The report URL SHA-256 was checked against the exact GitHub release asset. VirusTotal submissions may be shared with its security community, and a scan result cannot guarantee that a file is safe.</p>',
+  ].join('\n');
+}
+
+export function replaceReleaseReport(body, content) {
+  const start = body.indexOf(RELEASE_START);
+  const end = body.indexOf(RELEASE_END);
+  if (start < 0 && end < 0) return `${body.trimEnd()}\n\n${RELEASE_START}\n${content}\n${RELEASE_END}\n`;
+  if (start < 0 || start !== body.lastIndexOf(RELEASE_START) || end < 0 || end !== body.lastIndexOf(RELEASE_END) || end < start)
+    throw new Error('Release notes contain an invalid VirusTotal report marker pair');
+  return `${body.slice(0, start + RELEASE_START.length)}\n${content}\n${body.slice(end)}`;
 }
 
 export function renderScanResult({ sha256, version, commit, completedAt, stats }) {
