@@ -3,6 +3,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { openStore, cleanUrl } from './store';
 import { client, PROVIDERS, type Config } from './ai';
+import { scanBoard, detectBoard } from './boards';
+import { followUps, stats, signals, checkPosting } from './insights';
+import { draft, toCsv } from './docs';
 import { extractText, evaluate, parseProfile } from './cv';
 
 app.whenReady().then(() => {
@@ -59,7 +62,7 @@ app.whenReady().then(() => {
     },
   });
   Object.assign(api, {
-    cvs: store.cvs, activate: store.activate, saveCv: store.saveCv, ranked: store.ranked,
+    cvs: store.cvs, activate: store.activate, saveCv: store.saveCv,
     upload: async (pid: number, file?: string) => {
       if (!pid) throw new Error('Add a profile first');
       file ||= (await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'CV', extensions: ['pdf','docx','txt'] }] })).filePaths[0];
@@ -79,6 +82,75 @@ app.whenReady().then(() => {
       const { inferred, ...verified } = JSON.parse(cv.data);
       store.saveEval(job.id, cv.id, await evaluate(`${cv.text}\nCONFIRMED PROFILE:\n${JSON.stringify(verified)}`, job.description, ask()));
     },
+  });
+  const saveAs = async (name: string, ext: string, data: () => Promise<string | Buffer> | string) => {
+    const { filePath } = await dialog.showSaveDialog({ defaultPath: `${name}.${ext}`, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (filePath) fs.writeFileSync(filePath, await data());
+  };
+  const today = () => new Date().toLocaleDateString('sv'); // local YYYY-MM-DD
+  const scanOne = async (pid: number, f: any) => {
+    const link = detectBoard(f.slug);
+    const board = { type: link?.type ?? f.type, slug: link?.slug ?? f.slug.trim(),
+      keyword: String(f.keyword), exclude: String(f.exclude ?? ''), location: String(f.location ?? '') };
+    const found = await scanBoard(board.type, board.slug, board.keyword, fetch, board.exclude, board.location);
+    let added = 0;
+    for (const j of found) try { store.addJob(pid, j); added++; } catch {}
+    return { board, found: found.length, added };
+  };
+  Object.assign(api, {
+    ranked: (pid: number) => {
+      const all = store.ranked(pid);
+      return all.map(j => ({ ...j, signals: signals(j, all, today()) }));
+    },
+    insights: (pid: number) => ({
+      due: followUps(store.jobs(pid), store.events(pid), store.followups(pid), today()),
+      stats: stats(store.ranked(pid), store.events(pid)),
+    }),
+    setNotes: store.setNotes, setDescription: store.setDescription, removeJob: store.removeJob, addFollowup: store.addFollowup,
+    boards: store.boards, removeBoard: store.removeBoard,
+    scan: async (pid: number, f: any) => {
+      if (!pid) throw new Error('Add a profile first');
+      const { board, ...result } = await scanOne(pid, f);
+      if (f.watch) store.saveBoard(pid, board);
+      return result;
+    },
+    scanAll: async (pid: number) => {
+      let found = 0, added = 0;
+      const failed: string[] = [];
+      for (const b of store.boards(pid)) try {
+        const r = await scanOne(pid, b); found += r.found; added += r.added;
+      } catch { failed.push(b.slug); }
+      return { found, added, failed };
+    },
+    checkPosting: (pid: number, jobId: number) => {
+      const url = store.jobs(pid).find(j => j.id === jobId)?.url;
+      if (!url) throw new Error('This job has no link');
+      return checkPosting(url);
+    },
+    backup: async () => {
+      const { filePath } = await dialog.showSaveDialog({ defaultPath: `careerline-backup-${today()}.db`, filters: [{ name: 'Database', extensions: ['db'] }] });
+      if (!filePath) return false;
+      if (path.resolve(filePath) === path.resolve(dir, 'careerline.db')) throw new Error('Choose a different file for the backup');
+      fs.rmSync(filePath, { force: true });
+      store.backup(filePath);
+      return true;
+    },
+    draft: (pid: number, jobId: number, kind: string) => {
+      const cv = store.active(pid), job = store.jobs(pid).find(j => j.id === jobId);
+      if (!cv?.verified) throw new Error('Upload a CV and verify its profile first');
+      if (!job?.description) throw new Error('This job has no description');
+      const { inferred, ...verified } = JSON.parse(cv.data);
+      return draft(kind, `${cv.text}\nCONFIRMED PROFILE:\n${JSON.stringify(verified)}`, job, ask());
+    },
+    exportCsv: (pid: number) => saveAs('careerline-tracker', 'csv', () => '\ufeff' + toCsv(store.jobs(pid), ['title','company','status','url','location','posted','added','notes'])),
+    exportPdf: (text: string) => saveAs('careerline-document', 'pdf', async () => {
+      const page = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
+      const safe = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      try {
+        await page.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<meta charset="utf-8"><pre style="font:11pt Arial;white-space:pre-wrap">${safe}</pre>`));
+        return await page.webContents.printToPDF({ pageSize: 'A4' });
+      } finally { page.destroy(); }
+    }),
   });
   ipcMain.handle('api', (_e, name: string, ...args) => {
     if (!Object.hasOwn(api, name)) throw new Error('Unknown action');

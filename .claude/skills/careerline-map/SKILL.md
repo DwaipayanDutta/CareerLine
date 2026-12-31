@@ -1,0 +1,37 @@
+---
+name: careerline-map
+description: "Map the CareerLine workspace: list project files, identify code modules and symbols, and trace their relationships. Use when asked to map, inventory, explore, or list everything in CareerLine."
+user-invocable: true
+argument-hint: "[overview | files | symbols | flows]"
+---
+
+# CareerLine workspace map
+
+Create a fresh, evidence-based map of this workspace when invoked. This is a local, read-only codebase map; it does not use SpannerCG, a cloud service, or a persistent index.
+
+## Scope and safety
+
+1. Resolve the CareerLine root from this skill's location: walk upward to the nearest directory containing both `package.json` and `src/`.
+2. Include source and project files under that root, including untracked files. If a nested directory contains its own `package.json` and source tree (for example a downloaded reference project), identify it as a separate project and map it separately rather than blending its modules into CareerLine.
+3. Do not follow symlinks outside the workspace. Do not read or print secrets, `.env` files, API keys, personal CVs, job-application records, local databases, or other user data. Report excluded data directories by path only when relevant.
+4. Exclude generated/dependency directories from source analysis and exhaustive file lists: `.git/`, `node_modules/`, `dist/`, `build/`, `out/`, `coverage/`, `release/`, and caches. Also exclude personal/runtime data directories and secret files. State these exclusions so “all files” means all in-scope project files, not private or generated data.
+5. Do not modify the workspace or create an index/map file unless the user explicitly asks to save one.
+
+## Choose the requested view
+
+Read `$ARGUMENTS`:
+
+- Empty or `overview`: explain each project, its main areas, and the most important connections; include counts and enumerate every in-scope file path, grouped by project and directory.
+- `files`: enumerate every in-scope file path, grouped by project and directory. Do not silently truncate; if the host output limit is reached, say so and continue in numbered batches.
+- `symbols`: map source files to their important exported or externally used functions, classes, types, components, and entry points. Include source line numbers when available.
+- `flows`: trace requested behavior across UI, preload/bridge, application logic, storage, and tests. If the user does not name a behavior, show the major flows supported by evidence.
+- Any other argument: treat it as the user's specific mapping question and answer with the relevant files, symbols, and relationships.
+
+## Build the map
+
+- Use file discovery and content search to inventory the tree; do not rely only on Git's tracked-file list.
+- Read project manifests, README and architecture notes first. Then inspect source entry points and follow imports, IPC messages, exported types, database calls, and tests to establish relationships.
+- Use symbol/reference tools when available; otherwise search source declarations and imports. Distinguish direct references from inferred purpose.
+- Describe edges explicitly, for example `app.tsx -> preload.ts (window API) -> main.ts (IPC handler) -> store.ts (SQLite)`.
+- Cite every substantive claim with a workspace file path and line number where available. If a file or relationship was not inspected, label it unknown rather than guessing.
+- For an exhaustive file listing, include every in-scope file and separately state the count and excluded categories. For other views, provide a concise map and offer the exhaustive file view only if requested.
