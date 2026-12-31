@@ -51,24 +51,61 @@ export const parseProfile = (text: string, ask: Ask) => ask(limit(
 CV:\n${text}`));
 
 const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Headings a model may return as if they were requirements.
+const HEADINGS = /^(required |preferred )?(skills?|experience|projects?|role|seniority|domain|education|certifications?|tools?|industr(y|ies)|achievements?|requirements?|qualifications?)$/;
+const NEGATED = /\b(no|not|never|without|lack|lacks|lacking|learning)\b/i;
+// The term as a whole word, so "Java" does not match "JavaScript".
+const has = (text: string, term: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}+#])`, 'iu').test(text);
+
 export async function evaluate(cv: string, jd: string, ask: Ask) {
   if (!jd.trim()) throw new Error('Add the job description before evaluating');
-  const out = await ask(limit(
-`Compare the CV with the job. Return JSON {"requirements":[{"name":string,"mandatory":boolean,"met":boolean,"evidence":string}],"explanation":string}. Cover skills, experience, projects, role, seniority, domain, education and certifications that the job asks for. evidence must be copied word for word from the CV, or "" if not met.
-CV:\n${cv}\nJOB:\n${jd}`));
-  const reqs = (Array.isArray(out?.requirements) ? out.requirements : []).filter((r: any) => r?.name);
-  if (!reqs.length) throw new Error('No requirements could be identified, so no score was given');
-  const source = norm(cv);
-  // A match counts only if its quoted evidence really appears in the CV.
-  const items = reqs.map((r: any) => {
-    const evidence = norm(r.evidence);
-    const met = r.met === true && evidence.length >= 2 && source.includes(evidence);
-    return { name: String(r.name), mandatory: r.mandatory === true, met, evidence: met ? String(r.evidence) : '' };
+  // The requirements are read without the CV, so CV content cannot become a requirement.
+  const listed = await ask(limit(
+`List what this job asks of a candidate: each skill, tool, qualification or kind of experience, one per entry. Return JSON {"requirements":[{"name":string,"mandatory":boolean}]}. Copy each name word for word from the job text.
+JOB:\n${jd}`));
+  const job = norm(jd), seen = new Set<string>();
+  const reqs: { name: string; mandatory: boolean }[] = [];
+  for (const r of Array.isArray(listed?.requirements) ? listed.requirements : [])
+    for (const part of String(r?.name ?? '').split(/[,;]/)) {
+      const name = part.replace(/^\s*(required|preferred)\s*:\s*/i, '').trim().replace(/\.$/, ''), key = norm(name);
+      // Only what the job text really says counts.
+      if (!key || seen.has(key) || HEADINGS.test(key) || !has(job, key)) continue;
+      seen.add(key);
+      const sentence = job.split(/(?<=[.!?])\s|\n/).find(x => has(x, key)) ?? '';
+      reqs.push({ name, mandatory: r.mandatory === true && !/preferred|nice to have|bonus|a plus/.test(sentence) });
+    }
+  if (!reqs.length) throw new Error('No requirements could be identified, so no score was given. Try again or use a larger model');
+
+  // A requirement named in the CV is met. The model is only asked about the others.
+  const lines = cv.split('\nCONFIRMED PROFILE:')[0].split('\n');
+  const items = reqs.map(r => {
+    const line = lines.find(l => has(l, r.name) && !NEGATED.test(l))?.trim() ?? '';
+    return { ...r, met: !!line, evidence: line, unconfirmed: false };
   });
+  const open = items.filter(x => !x.met);
+  if (open.length) {
+    const out = await ask(limit(
+`For each numbered requirement, say whether the CV shows it. Return JSON {"matches":[{"number":number,"met":boolean,"evidence":string}]}. evidence must be copied word for word from the CV, or "" if not met.
+REQUIREMENTS:\n${open.map((x, i) => `${i + 1}. ${x.name}`).join('\n')}\nCV:\n${cv}`));
+    const source = norm(cv);
+    for (const m of Array.isArray(out?.matches) ? out.matches : []) {
+      const item = open[Number(m?.number) - 1];
+      if (!item || m.met !== true) continue;
+      const evidence = norm(m.evidence);
+      // A one-word requirement (usually a tool) must be named; a quote about something else is not enough.
+      if (evidence.length >= 2 && source.includes(evidence) && /\s/.test(item.name)) Object.assign(item, { met: true, evidence: String(m.evidence) });
+      else item.unconfirmed = true;
+    }
+  }
   const weight = (x: any) => x.mandatory ? 3 : 1;
   const sum = (a: any[]) => a.reduce((n, x) => n + weight(x), 0);
-  const score = Math.round(100 * sum(items.filter((x: any) => x.met)) / sum(items));
-  const gap = items.some((x: any) => x.mandatory && !x.met);
-  return { score, stars: Math.max(1, Math.round(score / 20)), items, explanation: String(out.explanation ?? ''),
+  const score = Math.round(100 * sum(items.filter(x => x.met)) / sum(items));
+  const gap = items.some(x => x.mandatory && !x.met);
+  const unsure = items.filter(x => x.unconfirmed).length;
+  const met = items.filter(x => x.met).length;
+  return { score, stars: Math.max(1, Math.round(score / 20)), items,
+    explanation: `${met} of ${items.length} requirements found in your CV.` +
+      (unsure ? ` The model claimed ${unsure} more but could not show it; check those yourself.` : ''),
     recommendation: score >= 75 && !gap ? 'Apply' : score >= 50 ? 'Review the gaps first' : 'Weak match' };
 }
