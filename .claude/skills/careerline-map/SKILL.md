@@ -17,6 +17,29 @@ Create a fresh, evidence-based map of this workspace when invoked. This is a loc
 4. Exclude generated/dependency directories from source analysis and exhaustive file lists: `.git/`, `node_modules/`, `dist/`, `build/`, `out/`, `coverage/`, `release/`, and caches. Also exclude personal/runtime data directories and secret files. State these exclusions so “all files” means all in-scope project files, not private or generated data.
 5. Do not modify the workspace or create an index/map file unless the user explicitly asks to save one.
 
+## CareerLine architecture reference
+
+Use this as a starting point, then verify it against the current files before relying on it:
+
+- `src/app.tsx` composes the React UI, including AI settings, CV, job scan/tools, and platform panels.
+- `src/preload.ts` exposes the narrow `cl` IPC bridge; `src/main.ts` handles the `api` IPC channel and connects UI actions to app services.
+- `src/store.ts` and `src/store-types.ts` own SQLite persistence and shared job/status types.
+- `src/ai.ts` provides model clients; `src/cv.ts` handles CV extraction, profile parsing, and job-match evaluation; `src/docs.ts` drafts documents and exports CSV.
+- `src/boards.ts` scans supported ATS boards; `src/platforms.ts` builds search links and parses user-provided alerts for Naukri, IIMJobs, Indeed, and LinkedIn.
+- `src/insights.ts` computes follow-ups, funnel stats, posting signals, and closure checks.
+- `test/` contains focused tests for AI, CV, insights, platforms, storage, and guards. Treat CV fixture files as test assets, not user records.
+
+## Change-aware mapping
+
+- At the start of each map, inspect `git status --short` and the relevant tracked diffs. Include modified, added, removed, and renamed files in a **Workspace changes** section, separating tracked edits from untracked files or directories.
+- Describe only changes supported by the diff or tests. A documentation update is evidence of what the documentation claims, not by itself proof that implementation code changed or that a test passed.
+- Never overwrite or clean up user edits. Treat unrelated worktree changes as read-only context.
+- Refresh the architecture reference when verified code changes make it stale; do not assume the reference is exhaustive.
+
+### Changes observed while updating this skill
+
+The current tracked diff updates `IMPLEMENTATION_STATUS.md` and `docs/TEST_REPORT.md` to say the reported scoring and resume-drafting findings were fixed and retested. The report records three runs with the same model, CV, and job: scoring returned 50/100 with Python, Kafka, and Spark matched; the drafted resume omitted the unsupported claim that the candidate held the target Globex role. It also notes a remaining risk that generated text could combine two individually true facts incorrectly. The temporary diagnostic runner `real.tmp.ts` is deleted. Recheck these files and the current Git diff on later invocations; this snapshot can become stale.
+
 ## Choose the requested view
 
 Read `$ARGUMENTS`:
@@ -30,6 +53,7 @@ Read `$ARGUMENTS`:
 ## Build the map
 
 - Use file discovery and content search to inventory the tree; do not rely only on Git's tracked-file list.
+- For behavior changes, follow the code path and inspect the relevant tests; distinguish implemented behavior from reported or planned behavior.
 - Read project manifests, README and architecture notes first. Then inspect source entry points and follow imports, IPC messages, exported types, database calls, and tests to establish relationships.
 - Use symbol/reference tools when available; otherwise search source declarations and imports. Distinguish direct references from inferred purpose.
 - Describe edges explicitly, for example `app.tsx -> preload.ts (window API) -> main.ts (IPC handler) -> store.ts (SQLite)`.
