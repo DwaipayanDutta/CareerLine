@@ -7,7 +7,7 @@ argument-hint: "[overview | files | symbols | flows | changes]"
 
 # CareerLine workspace map
 
-Create a fresh, evidence-based map of this workspace when invoked. This is a local, read-only codebase map; it does not use SpannerCG, a cloud service, or a persistent index.
+Create a fresh, evidence-based map of this workspace when invoked. This is a local, read-only codebase map; it does not use a cloud service or a persistent index.
 
 ## Scope and safety
 

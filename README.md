@@ -4,7 +4,7 @@
 
 CareerLine is a local-first Windows desktop app for organising a job search. It is designed to help you prepare applications; you always submit them yourself.
 
-> **Status: version 0.1.0, early and incomplete.** Source code only. No `CareerLine.exe` has been released.
+> **Status: version 0.2.0, early and incomplete.** [Website](https://dwaipayandutta.github.io/CareerLine/) · [Windows downloads](https://github.com/DwaipayanDutta/CareerLine/releases). The app is not signed.
 
 ## CV matching
 
@@ -94,13 +94,14 @@ Links must start with `https://`.
 | `src/platforms.ts` | Search links and alert import for Naukri, IIMJobs, Indeed and LinkedIn |
 | `src/insights.ts` | Follow-ups, progress counts and posting checks |
 | `src/docs.ts` | Drafts and CSV export |
-| `index.html` | Page shell and styles |
+| `app.html` | App page shell and styles |
+| `index.html`, `site/` | Website served by GitHub Pages; not part of the app |
 | `test/` | Automated tests |
 | `.github/workflows/` | Windows build |
 
 ## Testing
 
-`npm test` covers storage, scanning, scoring rules and reminders, using stand-in replies for job boards and models. The app has been launched on Windows 11 and a live Greenhouse scan run. No real model, packaged build or visual review of every screen has been tested.
+`npm test` covers storage, scanning, scoring rules and reminders, using stand-in replies for job boards and models. The app has been launched on Windows 11 and a live Greenhouse scan run. The packaged build has been launched and scoring tried with a small local model. Not every screen has been reviewed.
 
 ## Troubleshooting
 

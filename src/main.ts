@@ -161,6 +161,6 @@ app.whenReady().then(() => {
   win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  win.loadFile(path.join(app.getAppPath(), 'index.html'));
+  win.loadFile(path.join(app.getAppPath(), 'app.html'));
 });
 app.on('window-all-closed', () => app.quit());
