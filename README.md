@@ -91,6 +91,6 @@ Four data and CV tests passed on Linux with Node 22. Type checking, interface te
 
 ## Credits and licence
 
-CareerLine is planned to build on [career-ops](https://github.com/career-ops-hq/career-ops) by Santiago Fernández de Valderrama, released under the MIT licence. Version 0.1.0 includes none of its code. Its licence notice must be included once code is reused.
+CareerLine is planned to build on [career-ops](https://github.com/career-ops-hq/career-ops) by Santiago Fernández de Valderrama, released under the MIT licence. Version 0.1.0 includes none of its code. Its licence notice would be included once code is reused.
 
-CareerLine is an independent project and is not an official career-ops release. CareerLine's own licence has not been chosen.
+CareerLine is for now is an independent project and is not an official career-ops release. CareerLine's own licence has not been chosen.
